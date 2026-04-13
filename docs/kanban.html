@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrossPost — Kanban Board</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface-hover: #22262f;
+    --border: #2a2e3a;
+    --text: #e4e4e7;
+    --text-muted: #71717a;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --phase0: #6366f1;
+    --phase1: #f59e0b;
+    --phase2: #22c55e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  header h1 span { color: var(--accent); }
+
+  .header-stats {
+    display: flex;
+    gap: 24px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .header-stats strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .filters {
+    padding: 16px 32px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .filter-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+  .filter-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+  .board {
+    display: flex;
+    gap: 16px;
+    padding: 16px 32px 32px;
+    overflow-x: auto;
+    min-height: calc(100vh - 140px);
+  }
+
+  .column {
+    min-width: 300px;
+    max-width: 340px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .column-header {
+    padding: 12px 16px;
+    background: var(--surface);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+  }
+
+  .column-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .column-header .count {
+    background: var(--border);
+    color: var(--text-muted);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .dot-backlog { background: var(--text-muted); }
+  .dot-progress { background: var(--blue); }
+  .dot-review { background: var(--yellow); }
+  .dot-done { background: var(--green); }
+
+  .cards { display: flex; flex-direction: column; gap: 8px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .card:hover {
+    border-color: var(--accent);
+    background: var(--surface-hover);
+    transform: translateY(-1px);
+  }
+
+  .card-id {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    margin-bottom: 6px;
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  .badge-phase0 { background: rgba(99, 102, 241, 0.15); color: var(--phase0); }
+  .badge-phase1 { background: rgba(245, 158, 11, 0.15); color: var(--phase1); }
+  .badge-phase2 { background: rgba(34, 197, 94, 0.15); color: var(--phase2); }
+
+  .deps {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .deps svg { width: 12px; height: 12px; opacity: 0.5; }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    max-width: 640px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 28px;
+  }
+
+  .modal h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .modal .card-id { margin-bottom: 12px; }
+
+  .modal-section {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .modal-section h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+
+  .modal-section p,
+  .modal-section li {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  .modal-section ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .modal-section ul li {
+    padding: 4px 0;
+    padding-left: 20px;
+    position: relative;
+  }
+
+  .modal-section ul li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 11px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--border);
+    border-radius: 3px;
+  }
+
+  .criteria-accept li::before { border-color: var(--green); }
+  .criteria-reject li::before { border-color: var(--red); }
+
+  .modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+
+  .modal-close:hover { background: var(--border); color: var(--text); }
+
+  .modal { position: relative; }
+
+  .status-select {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-select label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .status-select select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+
+  @media (max-width: 768px) {
+    header { padding: 16px; }
+    .board { padding: 16px; }
+    .column { min-width: 280px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>CrossPost</span> Kanban</h1>
+  <div class="header-stats">
+    <span>Backlog: <strong id="stat-backlog">22</strong></span>
+    <span>In Progress: <strong id="stat-progress">0</strong></span>
+    <span>Done: <strong id="stat-done">0</strong></span>
+  </div>
+</header>
+
+<div class="filters">
+  <button class="filter-btn active" data-filter="all">All</button>
+  <button class="filter-btn" data-filter="phase0">Phase 0 — Foundation</button>
+  <button class="filter-btn" data-filter="phase1">Phase 1 — Core Pipeline</button>
+  <button class="filter-btn" data-filter="phase2">Phase 2 — First Live Run</button>
+</div>
+
+<div class="board">
+  <div class="column" data-status="backlog">
+    <div class="column-header">
+      <h2><span class="dot dot-backlog"></span> Backlog</h2>
+      <span class="count" id="count-backlog">0</span>
+    </div>
+    <div class="cards" id="cards-backlog"></div>
+  </div>
+  <div class="column" data-status="in_progress">
+    <div class="column-header">
+      <h2><span class="dot dot-progress"></span> In Progress</h2>
+      <span class="count" id="count-progress">0</span>
+    </div>
+    <div class="cards" id="cards-progress"></div>
+  </div>
+  <div class="column" data-status="review">
+    <div class="column-header">
+      <h2><span class="dot dot-review"></span> Review</h2>
+      <span class="count" id="count-review">0</span>
+    </div>
+    <div class="cards" id="cards-review"></div>
+  </div>
+  <div class="column" data-status="done">
+    <div class="column-header">
+      <h2><span class="dot dot-done"></span> Done</h2>
+      <span class="count" id="count-done">0</span>
+    </div>
+    <div class="cards" id="cards-done"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+const TASKS = [
+  {
+    id: "T-001", phase: "phase0", status: "backlog",
+    title: "Scaffold Next.js project",
+    story: "As a developer, I need a clean Next.js 16 project with Tailwind v4 and shadcn/ui so I can start building the UI and API.",
+    description: "Initialize the Next.js project with App Router, TypeScript, Tailwind CSS v4, and shadcn/ui. Configure next.config.ts for better-sqlite3 external package. Add base layout with sidebar navigation placeholder.",
+    context: "Standard setup. Use npx create-next-app@latest then add shadcn. Port 3333 preferred (3000 often busy).",
+    deps: [],
+    accept: [
+      "npm run dev starts on port 3333 without errors",
+      "Tailwind styles render correctly",
+      "shadcn/ui installed with button, card, input components",
+      "TypeScript strict mode enabled",
+      "App Router structure in src/app/"
+    ],
+    reject: [
+      "Pages Router instead of App Router",
+      "Tailwind v3 instead of v4",
+      "Missing TypeScript configuration"
+    ],
+    proof: "Screenshot of running dev server + package.json dependencies list"
+  },
+  {
+    id: "T-002", phase: "phase0", status: "backlog",
+    title: "Setup SQLite database with Drizzle ORM",
+    story: "As a developer, I need a persistent database to store users, platform accounts, pipelines, and publish logs.",
+    description: "Install Drizzle ORM + better-sqlite3. Create schema with all 4 tables (users, platform_accounts, pipelines, publish_log). Generate initial migration. WAL mode + foreign keys.",
+    context: "Database file at ./data/crosspost.db. Schema must match design spec section 6. Use cuid2 for IDs.",
+    deps: ["T-001"],
+    accept: [
+      "Schema file at src/db/schema.ts with all 4 tables",
+      "src/db/index.ts exports configured Drizzle client",
+      "Migration generated in drizzle/ directory",
+      "Database at data/crosspost.db with WAL mode",
+      "Foreign keys enforced"
+    ],
+    reject: [
+      "Missing any of the 4 tables",
+      "Schema doesn't match the spec",
+      "No migration files generated"
+    ],
+    proof: "npx drizzle-kit push successful + schema file"
+  },
+  {
+    id: "T-003", phase: "phase0", status: "backlog",
+    title: "Setup NextAuth.js with credentials provider",
+    story: "As a user, I want to sign up and log in with email/password so I can access my dashboard.",
+    description: "Install NextAuth.js v5. Configure credentials provider. Store users in SQLite. Add sign-up API route. Create login/signup pages. Protect all routes except landing.",
+    context: "MVP auth — no magic link, no social login for user accounts. Hash passwords with bcrypt. JWT sessions.",
+    deps: ["T-002"],
+    accept: [
+      "/auth/login page with email + password form",
+      "/auth/signup page creates user in DB",
+      "Successful login redirects to /dashboard",
+      "All protected routes redirect unauthenticated users",
+      "Password hashed in DB",
+      "Session persists across page refreshes"
+    ],
+    reject: [
+      "Plaintext passwords in database",
+      "No route protection",
+      "Auth requires third-party service"
+    ],
+    proof: "Screenshot of login page + DB query showing hashed password"
+  },
+  {
+    id: "T-004", phase: "phase0", status: "backlog",
+    title: "Define adapter interfaces and types",
+    story: "As a developer, I need typed interfaces for source and destination adapters so I can implement connectors with a consistent contract.",
+    description: "Create TypeScript interfaces for SourceAdapter, DestinationAdapter, SourcePost, MediaFile, PostMetadata, PublishResult. Create registry pattern with stubs.",
+    context: "Pure types + structure. No actual platform implementation. Stubs throw NotImplementedError.",
+    deps: ["T-001"],
+    accept: [
+      "src/lib/adapters/types.ts with all interfaces",
+      "src/lib/adapters/registry.ts with getSourceAdapter() and getDestinationAdapter()",
+      "Stub adapters for TikTok and YouTube",
+      "TypeScript compiles with no errors"
+    ],
+    reject: [
+      "Interfaces don't match design spec",
+      "No registry/lookup mechanism",
+      "Actual API calls in this task"
+    ],
+    proof: "TypeScript compilation output + interface file"
+  },
+  {
+    id: "T-005", phase: "phase0", status: "backlog",
+    title: "Setup Redis + BullMQ queue infrastructure",
+    story: "As a developer, I need a job queue to schedule and process publish jobs reliably with retry logic.",
+    description: "Install BullMQ + ioredis. Create queues: pipeline-scheduler (recurring) and publish (individual jobs). Setup worker boilerplate. Retry config. Health check endpoint.",
+    context: "Redis via Docker locally. Worker started alongside Next.js. 3 retries with exponential backoff.",
+    deps: ["T-001"],
+    accept: [
+      "Queue config with Redis connection",
+      "Function to enqueue publish jobs",
+      "Worker skeleton that logs received jobs",
+      "Recurring scheduler (every minute)",
+      "Retry: 3 attempts, exponential backoff",
+      "/api/health returns queue status"
+    ],
+    reject: [
+      "No retry configuration",
+      "Redis connection hardcoded",
+      "Worker doesn't log results"
+    ],
+    proof: "Start worker, enqueue test job, show processing + retry on failure"
+  },
+  {
+    id: "T-006", phase: "phase0", status: "backlog",
+    title: "Create base UI layout and navigation",
+    story: "As a user, I want a clean navigation sidebar so I can move between pages.",
+    description: "App shell with sidebar: Dashboard, Pipelines, Accounts + user menu with logout. Placeholder pages. Responsive sidebar.",
+    context: "Minimal UI — setup and monitoring tool, not content curation.",
+    deps: ["T-001", "T-003"],
+    accept: [
+      "Sidebar with Dashboard, Pipelines, Accounts links",
+      "User name/email in sidebar footer with logout",
+      "Active page highlighted",
+      "Placeholder pages at /dashboard, /pipelines, /accounts",
+      "Responsive: sidebar collapses on mobile",
+      "Logout clears session"
+    ],
+    reject: [
+      "No mobile responsiveness",
+      "Broken navigation links",
+      "Logout doesn't clear session"
+    ],
+    proof: "Screenshot of desktop + mobile layout"
+  },
+  {
+    id: "T-007", phase: "phase0", status: "backlog",
+    title: "Platform accounts CRUD + UI",
+    story: "As a user, I want to see and manage my connected platform accounts.",
+    description: "Build /accounts page: list connected accounts, show platform/handle/role/status. Connect button (placeholder). Disconnect functionality. API routes GET/DELETE.",
+    context: "No actual OAuth yet. UI + API ready, Connect button wired in T-008/T-010.",
+    deps: ["T-002", "T-003", "T-006"],
+    accept: [
+      "/accounts page with list or empty state",
+      "Each account shows platform, handle, role badge, date",
+      "Connect Account button present",
+      "Disconnect removes from DB and UI",
+      "API: GET /api/accounts, DELETE /api/accounts/[id]",
+      "Only shows current user's accounts"
+    ],
+    reject: [
+      "Shows other users' accounts",
+      "No empty state",
+      "Delete doesn't remove from database"
+    ],
+    proof: "Screenshot of accounts page (empty + with data)"
+  },
+  {
+    id: "T-008", phase: "phase1", status: "backlog",
+    title: "TikTok OAuth flow",
+    story: "As a user, I want to connect my TikTok account so the system can read my video catalog.",
+    description: "Implement TikTok OAuth 2.0. Create connect + callback API routes. Store tokens in platform_accounts. Handle token refresh.",
+    context: "TikTok Display API v2. Scopes: user.info.basic, video.list. Token lifetime 24h. Manual pre-req: register app at developers.tiktok.com.",
+    deps: ["T-007"],
+    accept: [
+      "Connect TikTok button initiates OAuth",
+      "User grants permission on TikTok",
+      "Callback stores tokens + user info",
+      "Account appears with TikTok icon + handle",
+      "Token refresh implemented",
+      "Error handling: user denies permission"
+    ],
+    reject: [
+      "Tokens in client-side code",
+      "No error handling on callback",
+      "Missing refresh token logic"
+    ],
+    proof: "Screen recording of full OAuth flow"
+  },
+  {
+    id: "T-009", phase: "phase1", status: "backlog",
+    title: "TikTok source adapter implementation",
+    story: "As the system, I need to fetch the video catalog from TikTok and download individual videos.",
+    description: "Implement TikTokSourceAdapter: fetchCatalog() via Display API, downloadMedia() via yt-dlp. Chronological order, pagination, just-in-time download.",
+    context: "Display API for metadata, yt-dlp for video files. curl_cffi needed. Fallback: yt-dlp --dump-json for metadata too.",
+    deps: ["T-004", "T-008"],
+    accept: [
+      "fetchCatalog() returns paginated posts with metadata",
+      "downloadMedia() returns video Buffer via yt-dlp",
+      "Pagination works for ~200 videos",
+      "Chronological order (oldest first)",
+      "Starting point via cursor",
+      "Fallback to yt-dlp for metadata"
+    ],
+    reject: [
+      "Downloads all videos at once",
+      "No pagination",
+      "Crashes on yt-dlp failure"
+    ],
+    proof: "Console output: catalog fetch (10+ videos) + single video download"
+  },
+  {
+    id: "T-010", phase: "phase1", status: "backlog",
+    title: "YouTube OAuth flow",
+    story: "As a user, I want to connect my YouTube account so the system can upload videos to it.",
+    description: "Implement Google/YouTube OAuth 2.0. Scope: youtube.upload. Store tokens. Auto-refresh.",
+    context: "Google Cloud Console setup required. App must be in Production mode for non-expiring refresh tokens. access_type=offline + prompt=consent.",
+    deps: ["T-007"],
+    accept: [
+      "Connect YouTube button initiates Google OAuth",
+      "User grants YouTube upload permission",
+      "Callback stores tokens + channel info",
+      "Account shows with YouTube icon + channel name",
+      "Refresh token is long-lived",
+      "Auto-refresh works"
+    ],
+    reject: [
+      "Missing access_type=offline",
+      "App in Testing mode (7-day token expiry)",
+      "No channel info stored"
+    ],
+    proof: "Screen recording of OAuth flow + DB query"
+  },
+  {
+    id: "T-011", phase: "phase1", status: "backlog",
+    title: "YouTube destination adapter implementation",
+    story: "As the system, I need to upload a video to YouTube with the source post's description.",
+    description: "Implement YouTubeDestinationAdapter: publish() via YouTube Data API v3, resumable upload, Shorts handling, quota tracking.",
+    context: "1,600 units per upload, max 6/day default. Title = first 100 chars of description. selfDeclaredMadeForKids: false.",
+    deps: ["T-004", "T-010"],
+    accept: [
+      "publish() uploads via resumable upload",
+      "Title from description (first 100 chars)",
+      "Description copied as-is",
+      "Returns YouTube video ID and URL",
+      "Quota tracking (logs units, pauses at limit)",
+      "Error handling: auth, quota, upload failures"
+    ],
+    reject: [
+      "Non-resumable upload",
+      "No quota tracking",
+      "Crash on API error"
+    ],
+    proof: "Successful test upload + YouTube Studio screenshot"
+  },
+  {
+    id: "T-012", phase: "phase1", status: "backlog",
+    title: "Pipeline creation UI + API",
+    story: "As a user, I want to create a pipeline connecting my TikTok to YouTube with a publishing frequency.",
+    description: "Build /pipelines/new: 4-step wizard (source, destination, frequency, review). POST /api/pipelines to store.",
+    context: "Simple wizard. Frequency = number + unit (day/week). Optional starting point URL. Pipeline created as 'paused'.",
+    deps: ["T-007", "T-008", "T-010"],
+    accept: [
+      "/pipelines/new with 4-step wizard",
+      "Source dropdown (role=source only)",
+      "Destination multi-select (role=destination)",
+      "Frequency: number + day/week",
+      "Optional starting point URL",
+      "Review step before creation",
+      "POST /api/pipelines creates with status paused",
+      "Redirect to pipeline detail"
+    ],
+    reject: [
+      "Pipeline without source or destination",
+      "Frequency 0 or negative allowed",
+      "No URL validation"
+    ],
+    proof: "Screenshot of each wizard step + pipeline in DB"
+  },
+  {
+    id: "T-013", phase: "phase1", status: "backlog",
+    title: "Pipeline detail page + controls",
+    story: "As a user, I want to see my pipeline's status, history, and control it.",
+    description: "Build /pipelines/[id]: status badge, source->dest visual, progress, publish history, activate/pause/delete. API routes GET/PATCH/DELETE.",
+    context: "Status colors: green=active, yellow=paused, red=error, gray=completed.",
+    deps: ["T-012"],
+    accept: [
+      "Detail page shows all pipeline info",
+      "Color-coded status badge",
+      "Activate/Pause buttons change status",
+      "Delete with confirmation dialog",
+      "Publish history table",
+      "Empty state for no publications yet"
+    ],
+    reject: [
+      "Activate without valid accounts",
+      "Delete without confirmation",
+      "No visual feedback on status change"
+    ],
+    proof: "Screenshot of paused + active states"
+  },
+  {
+    id: "T-014", phase: "phase1", status: "backlog",
+    title: "Pipeline scheduler worker",
+    story: "As the system, I need to check active pipelines every minute and create publish jobs when it's time.",
+    description: "BullMQ recurring job (every minute). Calculate next publish time per pipeline. Enqueue publish jobs. Spread evenly across day.",
+    context: "3/day = every 8h. 1/week = every 7d. First job immediate on activation. No duplicate jobs.",
+    deps: ["T-005", "T-012"],
+    accept: [
+      "Scheduler runs every 60 seconds",
+      "Queries active pipelines",
+      "Correct next-publish-time calculation",
+      "No duplicate jobs",
+      "Logs decisions",
+      "Handles activation/pause edge cases",
+      "Even distribution across day"
+    ],
+    reject: [
+      "Duplicate jobs for same slot",
+      "No queue check before creating job",
+      "Runs once instead of recurring"
+    ],
+    proof: "Logs showing scheduler, calculations, and job creation"
+  },
+  {
+    id: "T-015", phase: "phase1", status: "backlog",
+    title: "Publish worker (the actual cross-post)",
+    story: "As the system, when a publish job fires, I fetch the video from source, download it, and upload to each destination.",
+    description: "Process publish job: load pipeline -> fetch next post -> download -> upload to destinations -> log -> advance cursor. Handle retries and completion.",
+    context: "Heart of the system. Retry 3x transient, no retry permanent. Clean up buffers. Pipeline 'completed' when catalog exhausted.",
+    deps: ["T-009", "T-011", "T-014"],
+    accept: [
+      "End-to-end: fetch -> download -> upload -> log",
+      "Cursor advances on success",
+      "publish_log per destination",
+      "Retry 3x transient errors",
+      "No retry permanent errors",
+      "Pipeline completed when catalog done",
+      "Pipeline error after 3 consecutive fails",
+      "Memory cleanup after publish",
+      "YouTube quota check before upload"
+    ],
+    reject: [
+      "Cursor advances on failure",
+      "No buffer cleanup (memory leak)",
+      "Publishes if download failed"
+    ],
+    proof: "E2E: trigger job -> video on YouTube -> publish_log success"
+  },
+  {
+    id: "T-016", phase: "phase1", status: "backlog",
+    title: "Dashboard page",
+    story: "As a user, I want an overview of all pipelines, recent publications, and errors.",
+    description: "Build /dashboard: pipeline cards, recent publications, error alerts, quick stats. Auto-refresh.",
+    context: "Pipeline cards with status + progress. Last 10 publications. Error banner if any pipeline in error.",
+    deps: ["T-013", "T-015"],
+    accept: [
+      "Pipeline cards with status/progress/next time",
+      "Recent publications with links",
+      "Error section if any pipeline in error",
+      "Quick stats: published, errors, active count",
+      "Empty state with CTA",
+      "Auto-refresh every 30s"
+    ],
+    reject: [
+      "Shows other users' data",
+      "No empty state",
+      "No refresh mechanism"
+    ],
+    proof: "Screenshot with active pipeline + recent publications"
+  },
+  {
+    id: "T-017", phase: "phase1", status: "backlog",
+    title: "Pipelines list page",
+    story: "As a user, I want to see all my pipelines in a list with quick actions.",
+    description: "Build /pipelines: table/card list, quick actions, status filter, new pipeline button.",
+    context: "Each row: source->dest, frequency, status, progress, last publish, actions.",
+    deps: ["T-012", "T-013"],
+    accept: [
+      "All user's pipelines listed",
+      "Each row: source, dest, frequency, status, progress",
+      "Activate/pause toggle",
+      "New Pipeline button",
+      "Empty state with CTA",
+      "Status filter"
+    ],
+    reject: [
+      "No create button",
+      "Missing status info"
+    ],
+    proof: "Screenshot with multiple pipelines in different states"
+  },
+  {
+    id: "T-018", phase: "phase2", status: "backlog",
+    title: "Environment configuration + secrets management",
+    story: "As a developer, I need clean env config for local dev and production.",
+    description: "Create .env.example with all variables. Production config on Hetzner. Token masking in logs.",
+    context: "TikTok, YouTube, Auth, Redis, App vars. No secrets in git.",
+    deps: ["T-008", "T-010"],
+    accept: [
+      ".env.example with all variables documented",
+      "No secrets in code or git",
+      "Production .env on Hetzner",
+      "Tokens masked in logs",
+      ".gitignore covers .env.local, data/, uploads/"
+    ],
+    reject: [
+      "Secret committed to git",
+      "Missing env documentation",
+      "Tokens visible in logs"
+    ],
+    proof: ".env.example file + clean git log"
+  },
+  {
+    id: "T-019", phase: "phase2", status: "backlog",
+    title: "Deploy to Hetzner",
+    story: "As an operator, I need CrossPost running on Hetzner accessible via a domain.",
+    description: "Deploy Next.js to Hetzner. PM2/systemd, Redis, nginx, SSL. Install yt-dlp + curl_cffi.",
+    context: "Server 95.217.135.15. Add alongside NomadLab. Domain: crosspost.nomad-lab.io.",
+    deps: ["T-018"],
+    accept: [
+      "App running via systemd or PM2",
+      "Redis running",
+      "Nginx reverse proxy with SSL",
+      "Domain resolves to login page",
+      "yt-dlp + curl_cffi installed",
+      "DB persisted in /opt/crosspost/data/",
+      "Logs accessible"
+    ],
+    reject: [
+      "Crashes on startup",
+      "No SSL",
+      "yt-dlp missing"
+    ],
+    proof: "Browser screenshot of login at prod URL + systemctl status"
+  },
+  {
+    id: "T-020", phase: "phase2", status: "backlog",
+    title: "E2E test — first real pipeline",
+    story: "As Nico's wife, I connect TikTok + YouTube, create a pipeline at 1/day, and see the first video on YouTube.",
+    description: "Manual E2E with real accounts: signup, connect TikTok, connect YouTube, create pipeline, activate, verify first video on YouTube.",
+    context: "Use real TikTok (18k followers). Test YouTube channel first. Full happy path.",
+    deps: ["T-019"],
+    accept: [
+      "Full flow works without errors",
+      "Video downloaded from TikTok",
+      "Video uploaded to YouTube as Short",
+      "Description copied correctly",
+      "publish_log shows success",
+      "Dashboard shows publication",
+      "Cursor advances",
+      "Second publish fires on schedule"
+    ],
+    reject: [
+      "Requires SSH debugging",
+      "Video quality degraded",
+      "Description lost",
+      "Pipeline stuck after first publish"
+    ],
+    proof: "YouTube Studio screenshot + CrossPost dashboard + publish_log"
+  },
+  {
+    id: "T-021", phase: "phase2", status: "backlog",
+    title: "Error handling + alerting",
+    story: "As a user, I want to know when something goes wrong without checking constantly.",
+    description: "Auto-pause after 3 failures. Error messages on dashboard. Retry capability.",
+    context: "Error types: auth expired, quota exceeded, download failed, upload failed.",
+    deps: ["T-015", "T-016"],
+    accept: [
+      "Pipeline pauses after 3 consecutive failures",
+      "Error stored in publish_log",
+      "Dashboard shows error alert",
+      "Pipeline detail shows last error",
+      "User can reactivate after error",
+      "Error types distinguished"
+    ],
+    reject: [
+      "Pipeline continues after repeated failures",
+      "Generic error messages",
+      "Can't recover from error state"
+    ],
+    proof: "Simulate 3 failures -> pause -> error shown -> reactivate -> success"
+  },
+  {
+    id: "T-022", phase: "phase2", status: "backlog",
+    title: "Polish + bugfixes from live testing",
+    story: "As a user, I want the app to feel solid and handle edge cases.",
+    description: "Buffer task for fixes from T-020: token refresh, yt-dlp edge cases, mobile UI, timezone, quota reset.",
+    context: "Must be stable for 48h continuous operation.",
+    deps: ["T-020"],
+    accept: [
+      "All T-020 bugs resolved",
+      "48h stable operation",
+      "No unhandled promise rejections",
+      "Mobile UI usable"
+    ],
+    reject: [
+      "Known bugs unfixed",
+      "Crashes within 48h"
+    ],
+    proof: "48h clean logs + test user confirmation"
+  }
+];
+
+// Persistence
+function loadState() {
+  try {
+    const saved = localStorage.getItem('crosspost-kanban');
+    if (saved) {
+      const states = JSON.parse(saved);
+      TASKS.forEach(t => { if (states[t.id]) t.status = states[t.id]; });
+    }
+  } catch(e) {}
+}
+
+function saveState() {
+  const states = {};
+  TASKS.forEach(t => states[t.id] = t.status);
+  localStorage.setItem('crosspost-kanban', JSON.stringify(states));
+}
+
+let activeFilter = 'all';
+
+function render() {
+  const containers = {
+    backlog: document.getElementById('cards-backlog'),
+    in_progress: document.getElementById('cards-progress'),
+    review: document.getElementById('cards-review'),
+    done: document.getElementById('cards-done')
+  };
+
+  Object.values(containers).forEach(c => c.innerHTML = '');
+
+  const counts = { backlog: 0, in_progress: 0, review: 0, done: 0 };
+
+  const filtered = TASKS.filter(t => activeFilter === 'all' || t.phase === activeFilter);
+
+  filtered.forEach(task => {
+    counts[task.status]++;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = task.id;
+    card.onclick = () => openModal(task.id);
+
+    const depsHtml = task.deps.length > 0
+      ? `<div class="deps"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l.386.723a.5.5 0 0 0 .131.168l.576.5c1.023.887.874 2.586-.277 3.166l-.686.346a.5.5 0 0 0-.165.136l-.384.569c-.728 1.078-2.41 1.013-3.044-.118l-.363-.647a.5.5 0 0 0-.144-.16l-.546-.458C4.04 4.424 4.1 2.76 5.31 2.11l.667-.36a.5.5 0 0 0 .154-.146l.327-.557Z"/><path d="M8 7.5a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0V8a.5.5 0 0 1 .5-.5Z"/><path d="M4 11a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2Z"/></svg> ${task.deps.join(', ')}</div>`
+      : '';
+
+    card.innerHTML = `
+      <div class="card-id">${task.id}</div>
+      <div class="card-title">${task.title}</div>
+      <div class="card-meta">
+        <span class="badge badge-${task.phase}">Phase ${task.phase.replace('phase','')}</span>
+      </div>
+      ${depsHtml}
+    `;
+
+    containers[task.status].appendChild(card);
+  });
+
+  document.getElementById('count-backlog').textContent = counts.backlog;
+  document.getElementById('count-progress').textContent = counts.in_progress;
+  document.getElementById('count-review').textContent = counts.review;
+  document.getElementById('count-done').textContent = counts.done;
+
+  const allCounts = { backlog: 0, in_progress: 0, done: 0 };
+  TASKS.forEach(t => {
+    if (t.status === 'backlog') allCounts.backlog++;
+    else if (t.status === 'in_progress') allCounts.in_progress++;
+    else if (t.status === 'review') allCounts.in_progress++;
+    else if (t.status === 'done') allCounts.done++;
+  });
+  document.getElementById('stat-backlog').textContent = allCounts.backlog;
+  document.getElementById('stat-progress').textContent = allCounts.in_progress;
+  document.getElementById('stat-done').textContent = allCounts.done;
+}
+
+function openModal(id) {
+  const task = TASKS.find(t => t.id === id);
+  if (!task) return;
+
+  const modal = document.getElementById('modal');
+  modal.innerHTML = `
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <div class="card-id">${task.id} &middot; Phase ${task.phase.replace('phase','')}</div>
+    <h2>${task.title}</h2>
+
+    <div class="modal-section">
+      <h3>User Story</h3>
+      <p>${task.story}</p>
+    </div>
+
+    <div class="modal-section">
+      <h3>Description</h3>
+      <p>${task.description}</p>
+    </div>
+
+    <div class="modal-section">
+      <h3>Context</h3>
+      <p>${task.context}</p>
+    </div>
+
+    ${task.deps.length > 0 ? `
+    <div class="modal-section">
+      <h3>Dependencies</h3>
+      <p>${task.deps.join(', ')}</p>
+    </div>` : ''}
+
+    <div class="modal-section">
+      <h3>Acceptance Criteria</h3>
+      <ul class="criteria-accept">
+        ${task.accept.map(c => `<li>${c}</li>`).join('')}
+      </ul>
+    </div>
+
+    <div class="modal-section">
+      <h3>Reject Criteria</h3>
+      <ul class="criteria-reject">
+        ${task.reject.map(c => `<li>${c}</li>`).join('')}
+      </ul>
+    </div>
+
+    <div class="modal-section">
+      <h3>Proof of Completion</h3>
+      <p>${task.proof}</p>
+    </div>
+
+    <div class="status-select">
+      <label>Status:</label>
+      <select onchange="changeStatus('${task.id}', this.value)">
+        <option value="backlog" ${task.status === 'backlog' ? 'selected' : ''}>Backlog</option>
+        <option value="in_progress" ${task.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
+        <option value="review" ${task.status === 'review' ? 'selected' : ''}>Review</option>
+        <option value="done" ${task.status === 'done' ? 'selected' : ''}>Done</option>
+      </select>
+    </div>
+  `;
+
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+function changeStatus(id, newStatus) {
+  const task = TASKS.find(t => t.id === id);
+  if (task) {
+    task.status = newStatus;
+    saveState();
+    render();
+    closeModal();
+  }
+}
+
+// Filters
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.filter;
+    render();
+  });
+});
+
+// Close modal on overlay click
+document.getElementById('modal-overlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// Close modal on Escape
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
+
+// Init
+loadState();
+render();
+</script>
+</body>
+</html>
