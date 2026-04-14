@@ -1,22 +1,210 @@
 # CrossPost — Roadmap & Backlog
 
-**Last updated:** 2026-04-13
+**Last updated:** 2026-04-14
 **Product Owner:** Nico
 **Status:** MVP in progress
 
 ---
 
-## Roadmap Overview
+## Execution Roadmap
 
 ```
-Phase 0: Foundation          Phase 1: Core Pipeline       Phase 2: First Live Run
-[Scaffold + DB + Auth]  -->  [TikTok + YouTube + Queue]  -->  [Deploy + Test E2E]
-~8 tasks                     ~10 tasks                     ~5 tasks
+Sprint 1        Sprint 2          Sprint 3           Sprint 4             Sprint 5          Sprint 6
+"Skeleton"  --> "Auth & Shell" --> "Connect"     --> "Adapters"       --> "Automation"  --> "Ship It"
+T-001,002       T-003,006         T-008,010          T-009,011            T-014,015         T-019
+T-004,005       T-007             T-018              T-012,013,017        T-016,021         T-020,022
 ```
 
 ---
 
-## Phase 0 — Foundation
+## Epics
+
+### E1 — Project Infrastructure
+> Scaffold, database, queue, environment config — the technical foundation everything else builds on.
+
+| Task | Title | Sprint |
+|------|-------|--------|
+| T-001 | Scaffold Next.js project | Sprint 1 |
+| T-002 | Setup SQLite + Drizzle | Sprint 1 |
+| T-005 | Setup Redis + BullMQ | Sprint 1 |
+| T-018 | Environment + secrets management | Sprint 3 |
+
+### E2 — Auth & User Management
+> User signup/login and the app shell (sidebar, layout, navigation).
+
+| Task | Title | Sprint |
+|------|-------|--------|
+| T-003 | Setup NextAuth.js credentials | Sprint 2 |
+| T-006 | Base UI layout + navigation | Sprint 2 |
+
+### E3 — Platform Connections
+> Adapter interfaces, accounts CRUD, and OAuth flows for TikTok + YouTube.
+
+| Task | Title | Sprint |
+|------|-------|--------|
+| T-004 | Define adapter interfaces + types | Sprint 1 |
+| T-007 | Platform accounts CRUD + UI | Sprint 2 |
+| T-008 | TikTok OAuth flow | Sprint 3 |
+| T-010 | YouTube OAuth flow | Sprint 3 |
+
+### E4 — Content Adapters
+> The actual platform integrations — reading TikTok catalog, uploading to YouTube.
+
+| Task | Title | Sprint |
+|------|-------|--------|
+| T-009 | TikTok source adapter | Sprint 4 |
+| T-011 | YouTube destination adapter | Sprint 4 |
+
+### E5 — Pipeline Engine
+> Pipeline CRUD, scheduling, the publish worker — the heart of the product.
+
+| Task | Title | Sprint |
+|------|-------|--------|
+| T-012 | Pipeline creation UI + API | Sprint 4 |
+| T-013 | Pipeline detail page + controls | Sprint 4 |
+| T-014 | Pipeline scheduler worker | Sprint 5 |
+| T-015 | Publish worker (cross-post) | Sprint 5 |
+| T-017 | Pipelines list page | Sprint 4 |
+
+### E6 — Monitoring & Dashboard
+> Dashboard overview and error handling — visibility on what's happening.
+
+| Task | Title | Sprint |
+|------|-------|--------|
+| T-016 | Dashboard page | Sprint 5 |
+| T-021 | Error handling + alerting | Sprint 5 |
+
+### E7 — Launch & Validation
+> Deploy to production, first real pipeline, bugfixes.
+
+| Task | Title | Sprint |
+|------|-------|--------|
+| T-019 | Deploy to Hetzner | Sprint 6 |
+| T-020 | E2E test — first real pipeline | Sprint 6 |
+| T-022 | Polish + bugfixes | Sprint 6 |
+
+---
+
+## Sprints
+
+### Sprint 1 — "Skeleton"
+> **Goal:** Running app with DB, queue infra, and typed adapter contracts. Zero features, but the entire technical foundation is ready.
+>
+> **Parallelism:** T-001 first, then T-002 + T-004 + T-005 in parallel.
+
+| Task | Epic | Title | Depends On |
+|------|------|-------|------------|
+| T-001 | E1 | Scaffold Next.js project | — |
+| T-002 | E1 | Setup SQLite + Drizzle | T-001 |
+| T-004 | E3 | Define adapter interfaces + types | T-001 |
+| T-005 | E1 | Setup Redis + BullMQ | T-001 |
+
+**Sprint done when:** `npm run dev` runs, DB migrated with 4 tables, Redis connected, adapter types compile.
+
+---
+
+### Sprint 2 — "Auth & Shell"
+> **Goal:** A user can sign up, log in, see the app shell with navigation, and view the (empty) accounts page.
+>
+> **Parallelism:** Sequential — T-003 → T-006 → T-007.
+
+| Task | Epic | Title | Depends On |
+|------|------|-------|------------|
+| T-003 | E2 | Setup NextAuth.js credentials | T-002 |
+| T-006 | E2 | Base UI layout + navigation | T-001, T-003 |
+| T-007 | E3 | Platform accounts CRUD + UI | T-002, T-003, T-006 |
+
+**Sprint done when:** User can signup, login, see sidebar, navigate to /accounts (empty state).
+
+---
+
+### Sprint 3 — "Connect Platforms"
+> **Goal:** User can connect TikTok + YouTube accounts via OAuth. Tokens stored and refreshable. Env config clean.
+>
+> **Parallelism:** T-008 + T-010 in parallel. T-018 after both.
+
+| Task | Epic | Title | Depends On |
+|------|------|-------|------------|
+| T-008 | E3 | TikTok OAuth flow | T-007 |
+| T-010 | E3 | YouTube OAuth flow | T-007 |
+| T-018 | E1 | Environment + secrets management | T-008, T-010 |
+
+**Sprint done when:** Both TikTok and YouTube accounts connected and visible in /accounts. .env.example documented.
+
+**Requires manual setup before sprint starts:**
+- Register TikTok app at developers.tiktok.com
+- Create Google Cloud project + enable YouTube Data API v3
+- Get client IDs/secrets for both
+
+---
+
+### Sprint 4 — "Adapters & Pipeline"
+> **Goal:** Real platform adapters work + user can create and view pipelines. Not yet automated — no worker.
+>
+> **Parallelism:** T-009 + T-011 in parallel. Then T-012 → T-013 + T-017 in parallel.
+
+| Task | Epic | Title | Depends On |
+|------|------|-------|------------|
+| T-009 | E4 | TikTok source adapter | T-004, T-008 |
+| T-011 | E4 | YouTube destination adapter | T-004, T-010 |
+| T-012 | E5 | Pipeline creation UI + API | T-007, T-008, T-010 |
+| T-013 | E5 | Pipeline detail page + controls | T-012 |
+| T-017 | E5 | Pipelines list page | T-012, T-013 |
+
+**Sprint done when:** Can manually trigger: fetch TikTok catalog, download 1 video, upload to YouTube. Pipeline CRUD fully working in UI.
+
+---
+
+### Sprint 5 — "Automation"
+> **Goal:** Pipelines run autonomously. Activate a pipeline and videos publish on schedule. Dashboard shows everything. Errors handled gracefully.
+>
+> **This is the "it works" sprint.**
+>
+> **Parallelism:** T-014 → T-015 sequential. Then T-016 + T-021 in parallel.
+
+| Task | Epic | Title | Depends On |
+|------|------|-------|------------|
+| T-014 | E5 | Pipeline scheduler worker | T-005, T-012 |
+| T-015 | E5 | Publish worker (cross-post) | T-009, T-011, T-014 |
+| T-016 | E6 | Dashboard page | T-013, T-015 |
+| T-021 | E6 | Error handling + alerting | T-015, T-016 |
+
+**Sprint done when:** Activate a pipeline → videos publish automatically at configured frequency → dashboard shows progress → errors pause the pipeline.
+
+---
+
+### Sprint 6 — "Ship It"
+> **Goal:** Live on Hetzner, first real TikTok→YouTube pipeline tested with real content, bugs fixed, stable 48h.
+>
+> **Parallelism:** Sequential — T-019 → T-020 → T-022.
+
+| Task | Epic | Title | Depends On |
+|------|------|-------|------------|
+| T-019 | E7 | Deploy to Hetzner | T-018 |
+| T-020 | E7 | E2E test — first real pipeline | T-019 |
+| T-022 | E7 | Polish + bugfixes | T-020 |
+
+**Sprint done when:** Wife's TikTok content is publishing to YouTube on autopilot. App stable for 48h.
+
+---
+
+## Progress Tracker
+
+| Sprint | Status | Tasks Done | Tasks Total |
+|--------|--------|------------|-------------|
+| Sprint 1 — Skeleton | Not Started | 0 | 4 |
+| Sprint 2 — Auth & Shell | Not Started | 0 | 3 |
+| Sprint 3 — Connect Platforms | Not Started | 0 | 3 |
+| Sprint 4 — Adapters & Pipeline | Not Started | 0 | 5 |
+| Sprint 5 — Automation | Not Started | 0 | 4 |
+| Sprint 6 — Ship It | Not Started | 0 | 3 |
+| **Total** | | **0** | **22** |
+
+---
+
+## Detailed Task Descriptions
+
+### Phase 0 — Foundation
 
 > Goal: A running Next.js app with auth, database, and the adapter interfaces defined. No platform integrations yet, but the skeleton is ready to plug them in.
 
@@ -717,27 +905,27 @@ Create API routes: `GET /api/pipelines/[id]`, `PATCH /api/pipelines/[id]` (statu
 
 ## Backlog Summary
 
-| ID | Phase | Title | Depends On | Status |
-|----|-------|-------|------------|--------|
-| T-001 | 0 | Scaffold Next.js project | — | Backlog |
-| T-002 | 0 | Setup SQLite + Drizzle | T-001 | Backlog |
-| T-003 | 0 | Setup NextAuth.js | T-002 | Backlog |
-| T-004 | 0 | Define adapter interfaces | T-001 | Backlog |
-| T-005 | 0 | Setup Redis + BullMQ | T-001 | Backlog |
-| T-006 | 0 | Base UI layout + navigation | T-001, T-003 | Backlog |
-| T-007 | 0 | Platform accounts CRUD + UI | T-002, T-003, T-006 | Backlog |
-| T-008 | 1 | TikTok OAuth flow | T-007 | Backlog |
-| T-009 | 1 | TikTok source adapter | T-004, T-008 | Backlog |
-| T-010 | 1 | YouTube OAuth flow | T-007 | Backlog |
-| T-011 | 1 | YouTube destination adapter | T-004, T-010 | Backlog |
-| T-012 | 1 | Pipeline creation UI + API | T-007, T-008, T-010 | Backlog |
-| T-013 | 1 | Pipeline detail page | T-012 | Backlog |
-| T-014 | 1 | Pipeline scheduler worker | T-005, T-012 | Backlog |
-| T-015 | 1 | Publish worker | T-009, T-011, T-014 | Backlog |
-| T-016 | 1 | Dashboard page | T-013, T-015 | Backlog |
-| T-017 | 1 | Pipelines list page | T-012, T-013 | Backlog |
-| T-018 | 2 | Environment + secrets | T-008, T-010 | Backlog |
-| T-019 | 2 | Deploy to Hetzner | T-018 | Backlog |
-| T-020 | 2 | E2E test — first real pipeline | T-019 | Backlog |
-| T-021 | 2 | Error handling + alerting | T-015, T-016 | Backlog |
-| T-022 | 2 | Polish + bugfixes | T-020 | Backlog |
+| ID | Epic | Sprint | Title | Depends On | Status |
+|----|------|--------|-------|------------|--------|
+| T-001 | E1 Infrastructure | S1 Skeleton | Scaffold Next.js project | — | Backlog |
+| T-002 | E1 Infrastructure | S1 Skeleton | Setup SQLite + Drizzle | T-001 | Backlog |
+| T-004 | E3 Connections | S1 Skeleton | Define adapter interfaces | T-001 | Backlog |
+| T-005 | E1 Infrastructure | S1 Skeleton | Setup Redis + BullMQ | T-001 | Backlog |
+| T-003 | E2 Auth | S2 Auth & Shell | Setup NextAuth.js | T-002 | Backlog |
+| T-006 | E2 Auth | S2 Auth & Shell | Base UI layout + navigation | T-001, T-003 | Backlog |
+| T-007 | E3 Connections | S2 Auth & Shell | Platform accounts CRUD + UI | T-002, T-003, T-006 | Backlog |
+| T-008 | E3 Connections | S3 Connect | TikTok OAuth flow | T-007 | Backlog |
+| T-010 | E3 Connections | S3 Connect | YouTube OAuth flow | T-007 | Backlog |
+| T-018 | E1 Infrastructure | S3 Connect | Environment + secrets | T-008, T-010 | Backlog |
+| T-009 | E4 Adapters | S4 Adapters | TikTok source adapter | T-004, T-008 | Backlog |
+| T-011 | E4 Adapters | S4 Adapters | YouTube destination adapter | T-004, T-010 | Backlog |
+| T-012 | E5 Pipeline | S4 Adapters | Pipeline creation UI + API | T-007, T-008, T-010 | Backlog |
+| T-013 | E5 Pipeline | S4 Adapters | Pipeline detail page | T-012 | Backlog |
+| T-017 | E5 Pipeline | S4 Adapters | Pipelines list page | T-012, T-013 | Backlog |
+| T-014 | E5 Pipeline | S5 Automation | Pipeline scheduler worker | T-005, T-012 | Backlog |
+| T-015 | E5 Pipeline | S5 Automation | Publish worker | T-009, T-011, T-014 | Backlog |
+| T-016 | E6 Monitoring | S5 Automation | Dashboard page | T-013, T-015 | Backlog |
+| T-021 | E6 Monitoring | S5 Automation | Error handling + alerting | T-015, T-016 | Backlog |
+| T-019 | E7 Launch | S6 Ship It | Deploy to Hetzner | T-018 | Backlog |
+| T-020 | E7 Launch | S6 Ship It | E2E test — first real pipeline | T-019 | Backlog |
+| T-022 | E7 Launch | S6 Ship It | Polish + bugfixes | T-020 | Backlog |

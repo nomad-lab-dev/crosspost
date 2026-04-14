@@ -326,10 +326,94 @@
     font-size: 13px;
   }
 
+  .filter-sep {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 6px 4px 6px 12px;
+    font-weight: 600;
+  }
+
+  .sprint-progress {
+    display: flex;
+    gap: 8px;
+    padding: 16px 32px 0;
+    flex-wrap: wrap;
+  }
+
+  .sprint-bar {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .sprint-bar:hover { border-color: var(--accent); }
+  .sprint-bar.active-sprint { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+
+  .sprint-bar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .sprint-bar-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .sprint-bar-count {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .sprint-bar-track {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .sprint-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+
+  .fill-not-started { width: 0; background: var(--text-muted); }
+  .fill-partial { background: var(--blue); }
+  .fill-complete { background: var(--green); width: 100%; }
+
+  .badge-epic {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    background: rgba(168, 85, 247, 0.15);
+    color: var(--purple);
+  }
+
+  .badge-sprint {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--blue);
+  }
+
   @media (max-width: 768px) {
     header { padding: 16px; }
     .board { padding: 16px; }
     .column { min-width: 280px; }
+    .sprint-progress { padding: 12px 16px 0; }
   }
 </style>
 </head>
@@ -344,11 +428,25 @@
   </div>
 </header>
 
+<div class="sprint-progress" id="sprint-progress"></div>
+
 <div class="filters">
   <button class="filter-btn active" data-filter="all">All</button>
-  <button class="filter-btn" data-filter="phase0">Phase 0 — Foundation</button>
-  <button class="filter-btn" data-filter="phase1">Phase 1 — Core Pipeline</button>
-  <button class="filter-btn" data-filter="phase2">Phase 2 — First Live Run</button>
+  <span class="filter-sep">Sprints:</span>
+  <button class="filter-btn" data-filter="s1">S1 Skeleton</button>
+  <button class="filter-btn" data-filter="s2">S2 Auth</button>
+  <button class="filter-btn" data-filter="s3">S3 Connect</button>
+  <button class="filter-btn" data-filter="s4">S4 Adapters</button>
+  <button class="filter-btn" data-filter="s5">S5 Automation</button>
+  <button class="filter-btn" data-filter="s6">S6 Ship It</button>
+  <span class="filter-sep">Epics:</span>
+  <button class="filter-btn" data-filter="e1">E1 Infra</button>
+  <button class="filter-btn" data-filter="e2">E2 Auth</button>
+  <button class="filter-btn" data-filter="e3">E3 Connect</button>
+  <button class="filter-btn" data-filter="e4">E4 Adapters</button>
+  <button class="filter-btn" data-filter="e5">E5 Pipeline</button>
+  <button class="filter-btn" data-filter="e6">E6 Monitor</button>
+  <button class="filter-btn" data-filter="e7">E7 Launch</button>
 </div>
 
 <div class="board">
@@ -387,9 +485,28 @@
 </div>
 
 <script>
+const SPRINTS = [
+  { id: "s1", name: "S1 Skeleton", goal: "Running app with DB, queue, adapter types" },
+  { id: "s2", name: "S2 Auth & Shell", goal: "User signup/login, UI shell, accounts page" },
+  { id: "s3", name: "S3 Connect", goal: "TikTok + YouTube OAuth, env config" },
+  { id: "s4", name: "S4 Adapters", goal: "Real adapters + pipeline CRUD" },
+  { id: "s5", name: "S5 Automation", goal: "Workers, dashboard, error handling" },
+  { id: "s6", name: "S6 Ship It", goal: "Deploy, E2E test, polish" }
+];
+
+const EPICS = [
+  { id: "e1", name: "E1 Infrastructure", color: "#6366f1" },
+  { id: "e2", name: "E2 Auth & Users", color: "#22c55e" },
+  { id: "e3", name: "E3 Connections", color: "#f59e0b" },
+  { id: "e4", name: "E4 Adapters", color: "#ef4444" },
+  { id: "e5", name: "E5 Pipeline", color: "#3b82f6" },
+  { id: "e6", name: "E6 Monitoring", color: "#a855f7" },
+  { id: "e7", name: "E7 Launch", color: "#14b8a6" }
+];
+
 const TASKS = [
   {
-    id: "T-001", phase: "phase0", status: "backlog",
+    id: "T-001", phase: "phase0", epic: "e1", sprint: "s1", status: "backlog",
     title: "Scaffold Next.js project",
     story: "As a developer, I need a clean Next.js 16 project with Tailwind v4 and shadcn/ui so I can start building the UI and API.",
     description: "Initialize the Next.js project with App Router, TypeScript, Tailwind CSS v4, and shadcn/ui. Configure next.config.ts for better-sqlite3 external package. Add base layout with sidebar navigation placeholder.",
@@ -410,7 +527,7 @@ const TASKS = [
     proof: "Screenshot of running dev server + package.json dependencies list"
   },
   {
-    id: "T-002", phase: "phase0", status: "backlog",
+    id: "T-002", phase: "phase0", epic: "e1", sprint: "s1", status: "backlog",
     title: "Setup SQLite database with Drizzle ORM",
     story: "As a developer, I need a persistent database to store users, platform accounts, pipelines, and publish logs.",
     description: "Install Drizzle ORM + better-sqlite3. Create schema with all 4 tables (users, platform_accounts, pipelines, publish_log). Generate initial migration. WAL mode + foreign keys.",
@@ -431,7 +548,7 @@ const TASKS = [
     proof: "npx drizzle-kit push successful + schema file"
   },
   {
-    id: "T-003", phase: "phase0", status: "backlog",
+    id: "T-003", phase: "phase0", epic: "e2", sprint: "s2", status: "backlog",
     title: "Setup NextAuth.js with credentials provider",
     story: "As a user, I want to sign up and log in with email/password so I can access my dashboard.",
     description: "Install NextAuth.js v5. Configure credentials provider. Store users in SQLite. Add sign-up API route. Create login/signup pages. Protect all routes except landing.",
@@ -453,7 +570,7 @@ const TASKS = [
     proof: "Screenshot of login page + DB query showing hashed password"
   },
   {
-    id: "T-004", phase: "phase0", status: "backlog",
+    id: "T-004", phase: "phase0", epic: "e3", sprint: "s1", status: "backlog",
     title: "Define adapter interfaces and types",
     story: "As a developer, I need typed interfaces for source and destination adapters so I can implement connectors with a consistent contract.",
     description: "Create TypeScript interfaces for SourceAdapter, DestinationAdapter, SourcePost, MediaFile, PostMetadata, PublishResult. Create registry pattern with stubs.",
@@ -473,7 +590,7 @@ const TASKS = [
     proof: "TypeScript compilation output + interface file"
   },
   {
-    id: "T-005", phase: "phase0", status: "backlog",
+    id: "T-005", phase: "phase0", epic: "e1", sprint: "s1", status: "backlog",
     title: "Setup Redis + BullMQ queue infrastructure",
     story: "As a developer, I need a job queue to schedule and process publish jobs reliably with retry logic.",
     description: "Install BullMQ + ioredis. Create queues: pipeline-scheduler (recurring) and publish (individual jobs). Setup worker boilerplate. Retry config. Health check endpoint.",
@@ -495,7 +612,7 @@ const TASKS = [
     proof: "Start worker, enqueue test job, show processing + retry on failure"
   },
   {
-    id: "T-006", phase: "phase0", status: "backlog",
+    id: "T-006", phase: "phase0", epic: "e2", sprint: "s2", status: "backlog",
     title: "Create base UI layout and navigation",
     story: "As a user, I want a clean navigation sidebar so I can move between pages.",
     description: "App shell with sidebar: Dashboard, Pipelines, Accounts + user menu with logout. Placeholder pages. Responsive sidebar.",
@@ -517,7 +634,7 @@ const TASKS = [
     proof: "Screenshot of desktop + mobile layout"
   },
   {
-    id: "T-007", phase: "phase0", status: "backlog",
+    id: "T-007", phase: "phase0", epic: "e3", sprint: "s2", status: "backlog",
     title: "Platform accounts CRUD + UI",
     story: "As a user, I want to see and manage my connected platform accounts.",
     description: "Build /accounts page: list connected accounts, show platform/handle/role/status. Connect button (placeholder). Disconnect functionality. API routes GET/DELETE.",
@@ -539,7 +656,7 @@ const TASKS = [
     proof: "Screenshot of accounts page (empty + with data)"
   },
   {
-    id: "T-008", phase: "phase1", status: "backlog",
+    id: "T-008", phase: "phase1", epic: "e3", sprint: "s3", status: "backlog",
     title: "TikTok OAuth flow",
     story: "As a user, I want to connect my TikTok account so the system can read my video catalog.",
     description: "Implement TikTok OAuth 2.0. Create connect + callback API routes. Store tokens in platform_accounts. Handle token refresh.",
@@ -561,7 +678,7 @@ const TASKS = [
     proof: "Screen recording of full OAuth flow"
   },
   {
-    id: "T-009", phase: "phase1", status: "backlog",
+    id: "T-009", phase: "phase1", epic: "e4", sprint: "s4", status: "backlog",
     title: "TikTok source adapter implementation",
     story: "As the system, I need to fetch the video catalog from TikTok and download individual videos.",
     description: "Implement TikTokSourceAdapter: fetchCatalog() via Display API, downloadMedia() via yt-dlp. Chronological order, pagination, just-in-time download.",
@@ -583,7 +700,7 @@ const TASKS = [
     proof: "Console output: catalog fetch (10+ videos) + single video download"
   },
   {
-    id: "T-010", phase: "phase1", status: "backlog",
+    id: "T-010", phase: "phase1", epic: "e3", sprint: "s3", status: "backlog",
     title: "YouTube OAuth flow",
     story: "As a user, I want to connect my YouTube account so the system can upload videos to it.",
     description: "Implement Google/YouTube OAuth 2.0. Scope: youtube.upload. Store tokens. Auto-refresh.",
@@ -605,7 +722,7 @@ const TASKS = [
     proof: "Screen recording of OAuth flow + DB query"
   },
   {
-    id: "T-011", phase: "phase1", status: "backlog",
+    id: "T-011", phase: "phase1", epic: "e4", sprint: "s4", status: "backlog",
     title: "YouTube destination adapter implementation",
     story: "As the system, I need to upload a video to YouTube with the source post's description.",
     description: "Implement YouTubeDestinationAdapter: publish() via YouTube Data API v3, resumable upload, Shorts handling, quota tracking.",
@@ -627,7 +744,7 @@ const TASKS = [
     proof: "Successful test upload + YouTube Studio screenshot"
   },
   {
-    id: "T-012", phase: "phase1", status: "backlog",
+    id: "T-012", phase: "phase1", epic: "e5", sprint: "s4", status: "backlog",
     title: "Pipeline creation UI + API",
     story: "As a user, I want to create a pipeline connecting my TikTok to YouTube with a publishing frequency.",
     description: "Build /pipelines/new: 4-step wizard (source, destination, frequency, review). POST /api/pipelines to store.",
@@ -651,7 +768,7 @@ const TASKS = [
     proof: "Screenshot of each wizard step + pipeline in DB"
   },
   {
-    id: "T-013", phase: "phase1", status: "backlog",
+    id: "T-013", phase: "phase1", epic: "e5", sprint: "s4", status: "backlog",
     title: "Pipeline detail page + controls",
     story: "As a user, I want to see my pipeline's status, history, and control it.",
     description: "Build /pipelines/[id]: status badge, source->dest visual, progress, publish history, activate/pause/delete. API routes GET/PATCH/DELETE.",
@@ -673,7 +790,7 @@ const TASKS = [
     proof: "Screenshot of paused + active states"
   },
   {
-    id: "T-014", phase: "phase1", status: "backlog",
+    id: "T-014", phase: "phase1", epic: "e5", sprint: "s5", status: "backlog",
     title: "Pipeline scheduler worker",
     story: "As the system, I need to check active pipelines every minute and create publish jobs when it's time.",
     description: "BullMQ recurring job (every minute). Calculate next publish time per pipeline. Enqueue publish jobs. Spread evenly across day.",
@@ -696,7 +813,7 @@ const TASKS = [
     proof: "Logs showing scheduler, calculations, and job creation"
   },
   {
-    id: "T-015", phase: "phase1", status: "backlog",
+    id: "T-015", phase: "phase1", epic: "e5", sprint: "s5", status: "backlog",
     title: "Publish worker (the actual cross-post)",
     story: "As the system, when a publish job fires, I fetch the video from source, download it, and upload to each destination.",
     description: "Process publish job: load pipeline -> fetch next post -> download -> upload to destinations -> log -> advance cursor. Handle retries and completion.",
@@ -721,7 +838,7 @@ const TASKS = [
     proof: "E2E: trigger job -> video on YouTube -> publish_log success"
   },
   {
-    id: "T-016", phase: "phase1", status: "backlog",
+    id: "T-016", phase: "phase1", epic: "e6", sprint: "s5", status: "backlog",
     title: "Dashboard page",
     story: "As a user, I want an overview of all pipelines, recent publications, and errors.",
     description: "Build /dashboard: pipeline cards, recent publications, error alerts, quick stats. Auto-refresh.",
@@ -743,7 +860,7 @@ const TASKS = [
     proof: "Screenshot with active pipeline + recent publications"
   },
   {
-    id: "T-017", phase: "phase1", status: "backlog",
+    id: "T-017", phase: "phase1", epic: "e5", sprint: "s4", status: "backlog",
     title: "Pipelines list page",
     story: "As a user, I want to see all my pipelines in a list with quick actions.",
     description: "Build /pipelines: table/card list, quick actions, status filter, new pipeline button.",
@@ -764,7 +881,7 @@ const TASKS = [
     proof: "Screenshot with multiple pipelines in different states"
   },
   {
-    id: "T-018", phase: "phase2", status: "backlog",
+    id: "T-018", phase: "phase2", epic: "e1", sprint: "s3", status: "backlog",
     title: "Environment configuration + secrets management",
     story: "As a developer, I need clean env config for local dev and production.",
     description: "Create .env.example with all variables. Production config on Hetzner. Token masking in logs.",
@@ -785,7 +902,7 @@ const TASKS = [
     proof: ".env.example file + clean git log"
   },
   {
-    id: "T-019", phase: "phase2", status: "backlog",
+    id: "T-019", phase: "phase2", epic: "e7", sprint: "s6", status: "backlog",
     title: "Deploy to Hetzner",
     story: "As an operator, I need CrossPost running on Hetzner accessible via a domain.",
     description: "Deploy Next.js to Hetzner. PM2/systemd, Redis, nginx, SSL. Install yt-dlp + curl_cffi.",
@@ -808,7 +925,7 @@ const TASKS = [
     proof: "Browser screenshot of login at prod URL + systemctl status"
   },
   {
-    id: "T-020", phase: "phase2", status: "backlog",
+    id: "T-020", phase: "phase2", epic: "e7", sprint: "s6", status: "backlog",
     title: "E2E test — first real pipeline",
     story: "As Nico's wife, I connect TikTok + YouTube, create a pipeline at 1/day, and see the first video on YouTube.",
     description: "Manual E2E with real accounts: signup, connect TikTok, connect YouTube, create pipeline, activate, verify first video on YouTube.",
@@ -833,7 +950,7 @@ const TASKS = [
     proof: "YouTube Studio screenshot + CrossPost dashboard + publish_log"
   },
   {
-    id: "T-021", phase: "phase2", status: "backlog",
+    id: "T-021", phase: "phase2", epic: "e6", sprint: "s5", status: "backlog",
     title: "Error handling + alerting",
     story: "As a user, I want to know when something goes wrong without checking constantly.",
     description: "Auto-pause after 3 failures. Error messages on dashboard. Retry capability.",
@@ -855,7 +972,7 @@ const TASKS = [
     proof: "Simulate 3 failures -> pause -> error shown -> reactivate -> success"
   },
   {
-    id: "T-022", phase: "phase2", status: "backlog",
+    id: "T-022", phase: "phase2", epic: "e7", sprint: "s6", status: "backlog",
     title: "Polish + bugfixes from live testing",
     story: "As a user, I want the app to feel solid and handle edge cases.",
     description: "Buffer task for fixes from T-020: token refresh, yt-dlp edge cases, mobile UI, timezone, quota reset.",
@@ -894,6 +1011,31 @@ function saveState() {
 
 let activeFilter = 'all';
 
+function getEpic(id) { return EPICS.find(e => e.id === id) || { name: id, color: '#71717a' }; }
+function getSprint(id) { return SPRINTS.find(s => s.id === id) || { name: id }; }
+
+function renderSprintProgress() {
+  const container = document.getElementById('sprint-progress');
+  container.innerHTML = SPRINTS.map(sprint => {
+    const tasks = TASKS.filter(t => t.sprint === sprint.id);
+    const done = tasks.filter(t => t.status === 'done').length;
+    const total = tasks.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const fillClass = done === 0 ? 'fill-not-started' : done === total ? 'fill-complete' : 'fill-partial';
+    const isActive = activeFilter === sprint.id;
+    return `
+      <div class="sprint-bar ${isActive ? 'active-sprint' : ''}" onclick="setFilter('${sprint.id}')">
+        <div class="sprint-bar-header">
+          <span class="sprint-bar-name">${sprint.name}</span>
+          <span class="sprint-bar-count">${done}/${total}</span>
+        </div>
+        <div class="sprint-bar-track">
+          <div class="sprint-bar-fill ${fillClass}" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
 function render() {
   const containers = {
     backlog: document.getElementById('cards-backlog'),
@@ -906,7 +1048,10 @@ function render() {
 
   const counts = { backlog: 0, in_progress: 0, review: 0, done: 0 };
 
-  const filtered = TASKS.filter(t => activeFilter === 'all' || t.phase === activeFilter);
+  const filtered = TASKS.filter(t => {
+    if (activeFilter === 'all') return true;
+    return t.sprint === activeFilter || t.epic === activeFilter;
+  });
 
   filtered.forEach(task => {
     counts[task.status]++;
@@ -914,6 +1059,9 @@ function render() {
     card.className = 'card';
     card.dataset.id = task.id;
     card.onclick = () => openModal(task.id);
+
+    const epic = getEpic(task.epic);
+    const sprint = getSprint(task.sprint);
 
     const depsHtml = task.deps.length > 0
       ? `<div class="deps"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l.386.723a.5.5 0 0 0 .131.168l.576.5c1.023.887.874 2.586-.277 3.166l-.686.346a.5.5 0 0 0-.165.136l-.384.569c-.728 1.078-2.41 1.013-3.044-.118l-.363-.647a.5.5 0 0 0-.144-.16l-.546-.458C4.04 4.424 4.1 2.76 5.31 2.11l.667-.36a.5.5 0 0 0 .154-.146l.327-.557Z"/><path d="M8 7.5a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0V8a.5.5 0 0 1 .5-.5Z"/><path d="M4 11a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2Z"/></svg> ${task.deps.join(', ')}</div>`
@@ -923,7 +1071,8 @@ function render() {
       <div class="card-id">${task.id}</div>
       <div class="card-title">${task.title}</div>
       <div class="card-meta">
-        <span class="badge badge-${task.phase}">Phase ${task.phase.replace('phase','')}</span>
+        <span class="badge-epic" style="background:${epic.color}20;color:${epic.color}">${epic.name}</span>
+        <span class="badge-sprint">${sprint.name}</span>
       </div>
       ${depsHtml}
     `;
@@ -946,6 +1095,8 @@ function render() {
   document.getElementById('stat-backlog').textContent = allCounts.backlog;
   document.getElementById('stat-progress').textContent = allCounts.in_progress;
   document.getElementById('stat-done').textContent = allCounts.done;
+
+  renderSprintProgress();
 }
 
 function openModal(id) {
@@ -953,10 +1104,16 @@ function openModal(id) {
   if (!task) return;
 
   const modal = document.getElementById('modal');
+  const epic = getEpic(task.epic);
+  const sprint = getSprint(task.sprint);
   modal.innerHTML = `
     <button class="modal-close" onclick="closeModal()">&times;</button>
-    <div class="card-id">${task.id} &middot; Phase ${task.phase.replace('phase','')}</div>
+    <div class="card-id">${task.id}</div>
     <h2>${task.title}</h2>
+    <div class="card-meta" style="margin:10px 0 0">
+      <span class="badge-epic" style="background:${epic.color}20;color:${epic.color}">${epic.name}</span>
+      <span class="badge-sprint">${sprint.name}</span>
+    </div>
 
     <div class="modal-section">
       <h3>User Story</h3>
@@ -1026,14 +1183,17 @@ function changeStatus(id, newStatus) {
   }
 }
 
+function setFilter(filter) {
+  activeFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.filter === filter);
+  });
+  render();
+}
+
 // Filters
 document.querySelectorAll('.filter-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    activeFilter = btn.dataset.filter;
-    render();
-  });
+  btn.addEventListener('click', () => setFilter(btn.dataset.filter));
 });
 
 // Close modal on overlay click
