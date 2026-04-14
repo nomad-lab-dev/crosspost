@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrossPost — Execution Timeline</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --border: #2a2e3a;
+    --text: #e4e4e7;
+    --text-muted: #71717a;
+    --text-dim: #52525b;
+    --e1: #6366f1; --e2: #22c55e; --e3: #f59e0b;
+    --e4: #ef4444; --e5: #3b82f6; --e6: #a855f7; --e7: #14b8a6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text); padding: 32px;
+  }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 4px; }
+  h1 span { color: #6366f1; }
+  .subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 32px; }
+
+  .legend {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+    padding: 12px 16px; background: var(--surface); border-radius: 8px; border: 1px solid var(--border);
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+  .timeline { position: relative; }
+
+  /* Date header row */
+  .date-row {
+    display: grid;
+    grid-template-columns: 220px repeat(15, 1fr);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 0;
+    position: sticky; top: 0; background: var(--bg); z-index: 10;
+  }
+  .date-row .label { font-size: 11px; color: var(--text-dim); padding: 0 4px; text-align: center; }
+  .date-row .label.weekend { color: #ef444466; }
+  .date-row .label.today { color: #6366f1; font-weight: 700; }
+
+  /* Sprint group */
+  .sprint-group { margin-bottom: 8px; }
+  .sprint-header {
+    display: grid; grid-template-columns: 220px 1fr;
+    padding: 10px 0; border-top: 1px solid var(--border);
+  }
+  .sprint-name {
+    font-size: 13px; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sprint-goal { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+  .sprint-bar-bg {
+    position: relative; display: flex; align-items: center;
+  }
+  .sprint-range {
+    position: absolute; height: 6px; border-radius: 3px; opacity: 0.2;
+  }
+
+  /* Task row */
+  .task-row {
+    display: grid; grid-template-columns: 220px repeat(15, 1fr);
+    align-items: center; min-height: 36px;
+    border-bottom: 1px solid #1e2130;
+    transition: background 0.1s;
+  }
+  .task-row:hover { background: #1e213055; }
+
+  .task-info {
+    display: flex; align-items: center; gap: 8px;
+    padding-right: 12px; overflow: hidden;
+  }
+  .task-id {
+    font-size: 10px; color: var(--text-dim);
+    font-family: 'SF Mono', monospace;
+    flex-shrink: 0; width: 38px;
+  }
+  .task-name {
+    font-size: 12px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .task-cell {
+    position: relative; height: 36px;
+    display: flex; align-items: center;
+  }
+
+  .bar {
+    position: absolute; height: 20px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 600; color: white;
+    cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+    z-index: 2;
+  }
+  .bar:hover { opacity: 0.9; transform: scaleY(1.15); }
+
+  /* Dependency arrows */
+  .dep-line {
+    position: absolute; pointer-events: none; z-index: 1;
+  }
+
+  /* Today marker */
+  .today-line {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: #6366f1; z-index: 5; opacity: 0.6;
+  }
+  .today-label {
+    position: absolute; top: -20px; font-size: 10px; color: #6366f1;
+    font-weight: 600; transform: translateX(-50%);
+  }
+
+  /* Tooltip */
+  .tooltip {
+    display: none; position: fixed; z-index: 100;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; max-width: 360px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .tooltip.show { display: block; }
+  .tooltip h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .tooltip .meta { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+  .tooltip .desc { font-size: 12px; line-height: 1.5; color: var(--text); }
+  .tooltip .deps-info { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+  @media (max-width: 900px) {
+    body { padding: 16px; }
+    .date-row, .task-row { grid-template-columns: 160px repeat(15, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<h1><span>CrossPost</span> Execution Timeline</h1>
+<p class="subtitle">22 tasks across 6 sprints &middot; April 14 - 28, 2026</p>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--e1)"></div> E1 Infrastructure</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--e2)"></div> E2 Auth</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--e3)"></div> E3 Connections</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--e4)"></div> E4 Adapters</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--e5)"></div> E5 Pipeline</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--e6)"></div> E6 Monitoring</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--e7)"></div> E7 Launch</div>
+</div>
+
+<div class="timeline" id="timeline"></div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const START = new Date('2026-04-14');
+const DAYS = 15;
+const EPIC_COLORS = { e1:'#6366f1', e2:'#22c55e', e3:'#f59e0b', e4:'#ef4444', e5:'#3b82f6', e6:'#a855f7', e7:'#14b8a6' };
+const EPIC_NAMES = { e1:'E1 Infrastructure', e2:'E2 Auth', e3:'E3 Connections', e4:'E4 Adapters', e5:'E5 Pipeline', e6:'E6 Monitoring', e7:'E7 Launch' };
+
+const SPRINTS = [
+  { id:'s1', name:'Sprint 1 — Skeleton', goal:'Running app with DB, queue, adapter types', start:'2026-04-14', end:'2026-04-15' },
+  { id:'s2', name:'Sprint 2 — Auth & Shell', goal:'User signup/login, UI shell, accounts', start:'2026-04-15', end:'2026-04-17' },
+  { id:'s3', name:'Sprint 3 — Connect', goal:'TikTok + YouTube OAuth, env config', start:'2026-04-17', end:'2026-04-19' },
+  { id:'s4', name:'Sprint 4 — Adapters', goal:'Real adapters + pipeline CRUD', start:'2026-04-19', end:'2026-04-22' },
+  { id:'s5', name:'Sprint 5 — Automation', goal:'Workers, dashboard, error handling', start:'2026-04-22', end:'2026-04-25' },
+  { id:'s6', name:'Sprint 6 — Ship It', goal:'Deploy, E2E test, polish', start:'2026-04-25', end:'2026-04-28' }
+];
+
+const TASKS = [
+  { id:'T-001', title:'Scaffold Next.js', epic:'e1', sprint:'s1', start:'2026-04-14', end:'2026-04-14', deps:[] },
+  { id:'T-002', title:'SQLite + Drizzle', epic:'e1', sprint:'s1', start:'2026-04-14', end:'2026-04-15', deps:['T-001'] },
+  { id:'T-004', title:'Adapter interfaces', epic:'e3', sprint:'s1', start:'2026-04-14', end:'2026-04-15', deps:['T-001'] },
+  { id:'T-005', title:'Redis + BullMQ', epic:'e1', sprint:'s1', start:'2026-04-14', end:'2026-04-15', deps:['T-001'] },
+
+  { id:'T-003', title:'NextAuth.js setup', epic:'e2', sprint:'s2', start:'2026-04-15', end:'2026-04-16', deps:['T-002'] },
+  { id:'T-006', title:'UI layout + nav', epic:'e2', sprint:'s2', start:'2026-04-16', end:'2026-04-16', deps:['T-001','T-003'] },
+  { id:'T-007', title:'Accounts CRUD + UI', epic:'e3', sprint:'s2', start:'2026-04-16', end:'2026-04-17', deps:['T-002','T-003','T-006'] },
+
+  { id:'T-008', title:'TikTok OAuth', epic:'e3', sprint:'s3', start:'2026-04-17', end:'2026-04-18', deps:['T-007'] },
+  { id:'T-010', title:'YouTube OAuth', epic:'e3', sprint:'s3', start:'2026-04-17', end:'2026-04-18', deps:['T-007'] },
+  { id:'T-018', title:'Env + secrets', epic:'e1', sprint:'s3', start:'2026-04-18', end:'2026-04-19', deps:['T-008','T-010'] },
+
+  { id:'T-009', title:'TikTok adapter', epic:'e4', sprint:'s4', start:'2026-04-19', end:'2026-04-20', deps:['T-004','T-008'] },
+  { id:'T-011', title:'YouTube adapter', epic:'e4', sprint:'s4', start:'2026-04-19', end:'2026-04-20', deps:['T-004','T-010'] },
+  { id:'T-012', title:'Pipeline creation', epic:'e5', sprint:'s4', start:'2026-04-20', end:'2026-04-21', deps:['T-007','T-008','T-010'] },
+  { id:'T-013', title:'Pipeline detail', epic:'e5', sprint:'s4', start:'2026-04-21', end:'2026-04-21', deps:['T-012'] },
+  { id:'T-017', title:'Pipelines list', epic:'e5', sprint:'s4', start:'2026-04-21', end:'2026-04-22', deps:['T-012','T-013'] },
+
+  { id:'T-014', title:'Scheduler worker', epic:'e5', sprint:'s5', start:'2026-04-22', end:'2026-04-23', deps:['T-005','T-012'] },
+  { id:'T-015', title:'Publish worker', epic:'e5', sprint:'s5', start:'2026-04-23', end:'2026-04-24', deps:['T-009','T-011','T-014'] },
+  { id:'T-016', title:'Dashboard', epic:'e6', sprint:'s5', start:'2026-04-24', end:'2026-04-25', deps:['T-013','T-015'] },
+  { id:'T-021', title:'Error handling', epic:'e6', sprint:'s5', start:'2026-04-24', end:'2026-04-25', deps:['T-015','T-016'] },
+
+  { id:'T-019', title:'Deploy Hetzner', epic:'e7', sprint:'s6', start:'2026-04-25', end:'2026-04-26', deps:['T-018'] },
+  { id:'T-020', title:'E2E real pipeline', epic:'e7', sprint:'s6', start:'2026-04-26', end:'2026-04-27', deps:['T-019'] },
+  { id:'T-022', title:'Polish + bugfix', epic:'e7', sprint:'s6', start:'2026-04-27', end:'2026-04-28', deps:['T-020'] }
+];
+
+function dayIndex(dateStr) {
+  const d = new Date(dateStr);
+  return Math.round((d - START) / 86400000);
+}
+
+function dayName(offset) {
+  const d = new Date(START);
+  d.setDate(d.getDate() + offset);
+  const days = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  return `${days[d.getDay()]} ${d.getDate()}`;
+}
+
+function isWeekend(offset) {
+  const d = new Date(START);
+  d.setDate(d.getDate() + offset);
+  return d.getDay() === 0 || d.getDay() === 6;
+}
+
+function render() {
+  const tl = document.getElementById('timeline');
+  let html = '';
+
+  // Date header
+  html += '<div class="date-row"><div></div>';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const todayIdx = Math.round((today - START) / 86400000);
+  for (let i = 0; i < DAYS; i++) {
+    const cls = i === todayIdx ? 'today' : isWeekend(i) ? 'weekend' : '';
+    html += `<div class="label ${cls}">${dayName(i)}</div>`;
+  }
+  html += '</div>';
+
+  // Sprint groups
+  SPRINTS.forEach(sprint => {
+    const tasks = TASKS.filter(t => t.sprint === sprint.id);
+    const sStart = dayIndex(sprint.start);
+    const sEnd = dayIndex(sprint.end);
+
+    html += '<div class="sprint-group">';
+    html += `<div class="sprint-header">
+      <div class="sprint-name">${sprint.name}<br><span class="sprint-goal">${sprint.goal}</span></div>
+      <div class="sprint-bar-bg" style="display:grid;grid-template-columns:repeat(${DAYS},1fr);position:relative">
+        <div class="sprint-range" style="left:${(sStart/DAYS)*100}%;width:${((sEnd-sStart+1)/DAYS)*100}%;background:#6366f1"></div>
+      </div>
+    </div>`;
+
+    tasks.forEach(task => {
+      const col = EPIC_COLORS[task.epic];
+      const s = dayIndex(task.start);
+      const e = dayIndex(task.end);
+      const span = e - s + 1;
+
+      html += `<div class="task-row">`;
+      html += `<div class="task-info"><span class="task-id">${task.id}</span><span class="task-name">${task.title}</span></div>`;
+
+      for (let i = 0; i < DAYS; i++) {
+        if (i === s) {
+          html += `<div class="task-cell" style="grid-column:span ${span}">
+            <div class="bar" style="left:2px;right:2px;background:${col}"
+                 data-task="${task.id}"
+                 onmouseenter="showTooltip(event,'${task.id}')"
+                 onmouseleave="hideTooltip()">
+              ${span > 1 ? task.id : ''}
+            </div>
+          </div>`;
+          i += span - 1;
+        } else {
+          html += `<div class="task-cell"></div>`;
+        }
+      }
+      html += '</div>';
+    });
+
+    html += '</div>';
+  });
+
+  // Today line
+  if (todayIdx >= 0 && todayIdx < DAYS) {
+    const pct = ((todayIdx + 0.5) / DAYS) * 100;
+    // Will position via JS after render
+  }
+
+  tl.innerHTML = html;
+}
+
+const tooltip = document.getElementById('tooltip');
+
+function showTooltip(e, taskId) {
+  const task = TASKS.find(t => t.id === taskId);
+  if (!task) return;
+  const epicName = EPIC_NAMES[task.epic] || task.epic;
+  const sprint = SPRINTS.find(s => s.id === task.sprint);
+  tooltip.innerHTML = `
+    <h3>${task.title}</h3>
+    <div class="meta">${task.id} &middot; ${epicName} &middot; ${sprint ? sprint.name : ''}</div>
+    <div class="desc">${task.start} &rarr; ${task.end}</div>
+    ${task.deps.length ? `<div class="deps-info">Depends on: ${task.deps.join(', ')}</div>` : ''}
+  `;
+  tooltip.classList.add('show');
+
+  const rect = e.target.getBoundingClientRect();
+  let x = rect.left;
+  let y = rect.bottom + 8;
+  if (x + 360 > window.innerWidth) x = window.innerWidth - 370;
+  if (y + 120 > window.innerHeight) y = rect.top - 120;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top = y + 'px';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('show');
+}
+
+render();
+</script>
+</body>
+</html>
